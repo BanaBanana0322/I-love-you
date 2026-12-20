@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merry Christmas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+  html, body { height:100%; margin:0; background:#000; overflow:hidden; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+  canvas:active { cursor:grabbing; }
+  #msg {
+    position:fixed; left:0; right:0; bottom:calc(3.2vh + env(safe-area-inset-bottom, 0px));
+    text-align:center; pointer-events:none; z-index:3;
+    font-family:"Cormorant Garamond", Georgia, serif; font-style:italic; font-weight:500;
+    font-size:clamp(20px, 4vmin, 36px); letter-spacing:.04em; color:#ffc2d9;
+    text-shadow:0 0 14px rgba(255,105,160,.55), 0 0 36px rgba(255,105,160,.25);
+  }
+  #msg.show { animation:rise 1.4s ease both; }
+  @keyframes rise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  .ui {
+    position:fixed; top:calc(10px + env(safe-area-inset-top, 0px)); left:14px; right:14px; z-index:4;
+    display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+    font:12px "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; color:#7fd6cc; opacity:.75;
+    pointer-events:none;
+  }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; }
+  button, .lnk {
+    pointer-events:auto; font:inherit; color:inherit; background:rgba(0,0,0,.35); border:1px solid currentColor;
+    border-radius:999px; padding:5px 14px; cursor:pointer; text-decoration:none;
+  }
+  button:hover, .lnk:hover { background:rgba(127,214,204,.15); }
+  button:focus-visible, .lnk:focus-visible { outline:2px solid #ffc2d9; outline-offset:3px; }
+
+  #music {
+    position:fixed; z-index:5; top:0; right:0; bottom:0; width:340px; box-sizing:border-box;
+    padding:64px 18px 18px; overflow:auto;
+    background:linear-gradient(180deg, rgba(14,4,10,.88), rgba(4,14,14,.92));
+    border-left:1px solid rgba(255,126,182,.35); backdrop-filter:blur(6px);
+    font-family:"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; color:#ffd6e7;
+    transform:translateX(102%); transition:transform .45s cubic-bezier(.2,.8,.2,1);
+  }
+  #music.open { transform:none; }
+  #music h2 { margin:0 0 2px; font:italic 500 30px "Cormorant Garamond", Georgia, serif; color:#ffc2d9; letter-spacing:.03em; }
+  #music .sub { margin:0 0 14px; font-size:12px; color:#7fd6cc; }
+  #tracks { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  #tracks li { border:1px solid rgba(255,126,182,.28); border-radius:14px; padding:10px 12px; background:rgba(255,255,255,.03); cursor:pointer; transition:background .2s, border-color .2s; }
+  #tracks li:hover { background:rgba(255,126,182,.10); }
+  #tracks li.sel { background:rgba(255,126,182,.18); border-color:#ff7eb6; }
+  #tracks .row { display:flex; gap:10px; align-items:baseline; }
+  #tracks .num { color:#7fd6cc; font-size:12px; width:18px; }
+  #tracks .ttl { font-size:15px; }
+  #tracks .go { display:flex; gap:8px; margin:8px 0 0 28px; }
+  #tracks .go a { font-size:11px; color:#ffd6e7; border:1px solid rgba(255,214,231,.4); border-radius:999px; padding:3px 10px; text-decoration:none; }
+  #tracks .go a:hover { background:rgba(255,214,231,.15); }
+  #player { margin:0 0 14px; }
+  #player iframe { width:100%; height:352px; border:0; border-radius:14px; }
+  #music .album { display:inline-block; margin-top:14px; font-size:12px; color:#7fd6cc; }
+  #closeM { position:absolute; top:14px; right:14px; padding:3px 10px; }
+
+  @media (max-width: 760px) {
+    #music { top:auto; left:0; width:auto; height:48vh; padding:54px 14px 14px; border-left:0; border-top:1px solid rgba(255,126,182,.35); transform:translateY(102%); }
+    #music.open { transform:none; }
+    #music h2 { font-size:24px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A 3D Christmas bouquet in a vase: red roses, peonies, carnations, tulips, pink donuts and chocolates, with I love you in many languages"></canvas>
+<div id="msg"></div>
+<div class="ui">
+  <span>drag to turn · scroll or pinch to zoom</span>
+  <span class="btns">
+    <button id="songs" type="button">♫ songs</button>
+    <button id="petal" type="button">read the petal</button>
+    <button id="again" type="button">grow again</button>
+  </span>
+</div>
+<aside id="music" aria-label="Songs">
+  <button id="closeM" type="button" aria-label="Close songs">✕</button>
+  <h2>♡ Jane Remover</h2>
+  <p class="sub">pick a song · play it while you look</p>
+  <div id="player"></div>
+  <ol id="tracks"></ol>
+  <a class="album lnk" id="album" target="_blank" rel="noopener">open the ♡ EP on Bandcamp</a>
+</aside>
+
+<script>
+// ============ EDIT ME ============
+const NAME    = "Jelia";   // her name (ribbon, vase label, stems)
+const MESSAGE = "";        // optional text at the bottom (empty = none)
+// Optional: paste a Spotify link to the ♡ EP (open it in Spotify > Share > Copy link) to play the songs inside the page.
+const SPOTIFY = "";
+// Languages on the big petal, top to bottom (longest on top so they fit the petal shape). HERO_ROW glows gold.
+const LOVE_LINES = ["Ya tebya lyublyu", "Ich liebe dich", "Seni seviyorum", "Ik hou van je", "Mahal kita", "I love you",
+                    "Je t'aime", "Saranghae", "Aishiteru", "Wo ai ni", "Te amo", "Ti amo"];
+const HERO_ROW = 5;
+// The ♡ EP (written "<3") by Jane Remover. Colors tint the glow when a song is picked.
+const TRACKS = [
+  { t: "Magic I Want U",   glow: [255, 70, 120] },
+  { t: "So What?",         glow: [255, 150, 60] },
+  { t: "Music Baby",       glow: [255, 110, 190] },
+  { t: "Flash in the Pan", glow: [40, 200, 190] },
+  { t: "How to Teleport",  glow: [255, 120, 60] },
+  { t: "Dream Sequence",   glow: [120, 140, 255] },
+];
+// =================================
+
+const D = 560, ST = 2.5, FS = 3.2, CYW = 42, PET_SM = 2.2 / FS, DOME_R = 74;
+const FONT = '"JetBrains Mono", ui-monospace, Menlo, Consolas, "Courier New", monospace';
+const items = [], occs = [];
+let _id = 0, DOME = true;
+
+/* ---------- tiny 3D helpers ---------- */
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vsc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vnorm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function basis(d) {
+  const up = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, -1, 0];
+  const e1 = vnorm(vcross(up, d));
+  return [e1, vcross(d, e1)];
+}
+const at = (C, a, x, b, y, c, z) => [C[0] + a[0] * x + b[0] * y + (c ? c[0] * z : 0),
+                                     C[1] + a[1] * x + b[1] * y + (c ? c[1] * z : 0),
+                                     C[2] + a[2] * x + b[2] * y + (c ? c[2] * z : 0)];
+const hsh = (a, b) => ((Math.imul(a + 7, 73856093) ^ Math.imul(b + 13, 19349663)) >>> 0);
+const wrapPI = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+function cyc(str, upper) {
+  let i = 0;
+  return () => { const c = str[i++ % str.length]; return upper ? c.toUpperCase() : c; };
+}
+function add(p, ch, color, t, n, key, hl, sm) {
+  items.push({ x: p[0], y: p[1], z: p[2], ch, color, t, nx: n ? n[0] : 0, ny: n ? n[1] : 0, nz: n ? n[2] : 0,
+    hn: !!n, sx: 0, sy: 0, z2: 0, al: 1, p: false, key: !!key, hl: hl === undefined ? -1 : hl, id: _id++,
+    sm: sm || 1, dm: DOME, pet: false });
+}
+// Solid shapes drawn behind the letters so the bouquet reads as one solid object
+function occDisc(C, r, t, color) { occs.push({ k: 'disc', x: C[0], y: C[1], z: C[2], r, t, color, dm: DOME }); }
+function occRing(C, d, R, rt, t, color) { occs.push({ k: 'ell', x: C[0], y: C[1], z: C[2], nx: d[0], ny: d[1], nz: d[2], r: R, rt, t, color, dm: DOME }); }
+function occPoly(polys, t, color, dm) {
+  let c = [0, 0, 0], n = 0;
+  for (const pl of polys) for (const p of pl) { c = vadd(c, p); n++; }
+  c = vsc(c, 1 / n);
+  occs.push({ k: 'poly', x: c[0], y: c[1], z: c[2], polys, t, color, dm: dm === undefined ? DOME : dm });
+}
+
+/* ---------- the vase: lip, neck, belly, foot, saucer, ribbon, bow and label plaques ---------- */
+const VASE_TOP = 56, VASE_BOT = 150;
+const VASE_PTS = [[56, 20], [58, 17.8], [62, 14], [68, 12], [75, 14.5], [84, 21], [94, 26.5], [104, 28],
+                  [114, 26], [126, 20.5], [138, 16], [145, 15], [148.5, 17.5], [150, 19]];
+function vaseR(Y) {
+  const P = VASE_PTS, n = P.length;
+  let i = 0;
+  while (i < n - 2 && Y > P[i + 1][0]) i++;
+  const [y0, r0] = P[i], [y1, r1] = P[i + 1], h = y1 - y0;
+  const m0 = i > 0 ? (r1 - P[i - 1][1]) / (y1 - P[i - 1][0]) : (r1 - r0) / h;
+  const m1 = i + 2 < n ? (P[i + 2][1] - r0) / (P[i + 2][0] - y0) : (r1 - r0) / h;
+  const t = Math.min(1, Math.max(0, (Y - y0) / h)), t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * r0 + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * r1 + (t3 - t2) * h * m1;
+}
+const PAPER = ['#0d8a80', '#119c91', '#0d8a80', '#16b2a5'];
+const PLAQ = [45, 135, 225, 315].map(a => a * Math.PI / 180), PLQ_HALF = 38 * Math.PI / 180;
+
+function bouquetWrap() {
+  DOME = false;
+  const nx = cyc("merrychristmas"), ds = ST * 1.1;
+  const slopeAt = Y => vaseR(Y + 0.5) - vaseR(Y - 0.5);
+  for (let Y = VASE_TOP; Y <= VASE_BOT;) {
+    const r0 = vaseR(Y), dr = slopeAt(Y), inBand = Y > 87.5 && Y < 108.5;
+    const n = Math.max(1, Math.round(2 * Math.PI * r0 / ds));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 2 * Math.PI + (inBand ? 0 : Y * 0.35), r = r0 + (Y < 60 ? 0.9 * Math.sin(a * 10) : 0);
+      const h = hsh(i, Math.round(Y * 3));
+      let ch = nx(), col;
+      if (inBand) {
+        if (PLAQ.some(az => Math.abs(wrapPI(a - az)) < PLQ_HALF + 0.07)) continue;   // plaques are drawn separately
+        ch = '\u2665'; col = i % 2 ? '#ff9cc8' : '#ffb347';
+      } else if (Y < 58.5) col = '#fff1d6';
+      else if (Y > 143) col = '#0a6a62';
+      else if (i % 8 === 0) col = '#ff9cc8';
+      else if (i % 8 === 4) col = '#ffb347';
+      else col = h % 11 === 0 ? '#d9fffa' : PAPER[h % 4];
+      add([r * Math.cos(a), Y, r * Math.sin(a)], ch, col, 0.05 + (VASE_BOT - Y) * 0.009, [Math.cos(a), -dr, Math.sin(a)], false, -1, 0.9);
+    }
+    Y += ds / Math.sqrt(1 + dr * dr);
+  }
+  // four label plaques: each phrase is one whole block, so it is never cut off while turning
+  const rows = [{ Y: 93, txt: "MERRY CHRISTMAS", col: '#fff1d6' }, { Y: 98.5, txt: NAME.toUpperCase() + " \u2665", col: '#ffd0e0' },
+                { Y: 104, txt: "I LOVE YOU", col: '#fff1d6' }];
+  const dsT = 2.15;
+  for (const az of PLAQ) {
+    for (const rw of rows) {
+      const r = vaseR(rw.Y) + 0.8, dr = slopeAt(rw.Y), len = rw.txt.length;
+      for (let i = 0; i < len; i++) {
+        const ch = rw.txt[i];
+        if (ch === ' ') continue;
+        const ang = az + (i - (len - 1) / 2) * dsT / r;
+        add([r * Math.cos(ang), rw.Y, r * Math.sin(ang)], ch, ch === '\u2665' ? '#ff5f8f' : rw.col, 0.6 + i * 0.03,
+            [Math.cos(ang), -dr, Math.sin(ang)], true, -1, 0.8);
+      }
+    }
+    for (const Yr of [88.5, 108]) {                                // red frame
+      const r = vaseR(Yr) + 0.8, n = Math.round(2 * PLQ_HALF * r / (ST * 0.95));
+      for (let i = 0; i <= n; i++) {
+        const ang = az - PLQ_HALF + 2 * PLQ_HALF * i / n;
+        add([r * Math.cos(ang), Yr, r * Math.sin(ang)], 'o', '#e0243f', 0.7, [Math.cos(ang), 0, Math.sin(ang)], true, -1, 0.75);
+      }
+    }
+    for (const sd of [-1, 1]) for (let Yr = 91; Yr <= 106; Yr += 3) {
+      const r = vaseR(Yr) + 0.8, ang = az + sd * PLQ_HALF;
+      add([r * Math.cos(ang), Yr, r * Math.sin(ang)], 'o', '#e0243f', 0.7, [Math.cos(ang), 0, Math.sin(ang)], true, -1, 0.75);
+    }
+  }
+  // neck ribbon and big bow
+  const BY = 69, rn = vaseR(BY) + 0.9, bow = cyc("MERRY");
+  for (const Yr of [67.5, 70.5]) {
+    const r = vaseR(Yr) + 0.8, n = Math.round(2 * Math.PI * r / ds);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 2 * Math.PI;
+      add([r * Math.cos(a), Yr, r * Math.sin(a)], 'o', '#e0243f', 0.7, [Math.cos(a), 0, Math.sin(a)]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const cx = side * 8.5, rx = 7, ry = 3.4, rot = -0.35 * side;
+    for (let i = 0; i < 18; i++) {
+      const th = i / 18 * 2 * Math.PI, ex = rx * Math.cos(th), ey = ry * Math.sin(th);
+      const x = cx + ex * Math.cos(rot) - ey * Math.sin(rot), y = BY + ex * Math.sin(rot) + ey * Math.cos(rot);
+      add([x, y, -(rn + 0.8 - 0.2 * Math.abs(x))], bow(), i % 3 ? '#ff6fa0' : '#ffb3cf', 0.9, [0, 0, -1]);
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = side * (1.2 + i * 0.8), Y = BY + 2.5 + i * 2.2, r = vaseR(Y) + 1.1;
+      add([x, Y, -Math.sqrt(Math.max(1, r * r - x * x)) - 0.4], bow(), '#ff6fa0', 0.95 + i * 0.02, [0, 0, -1]);
+    }
+  }
+  for (const [x, y] of [[-1.4, BY], [0, BY], [1.4, BY], [0, BY + 1.6]]) add([x, y, -(rn + 1.4)], bow(), '#e0243f', 0.9, [0, 0, -1]);
+  // saucer
+  const pl = cyc("jelia");
+  for (const r of [22, 26, 30, 34]) {
+    const n = Math.round(2 * Math.PI * r / (ST * 1.3));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 2 * Math.PI;
+      add([r * Math.cos(a), r === 34 ? 150.6 : 151.5, r * Math.sin(a)], pl(), r === 34 ? '#ffb3cf' : '#f3c6d4', 0.2, [0, -1, 0]);
+    }
+  }
+  const rings = [];
+  for (let Y = VASE_TOP; Y <= VASE_BOT; Y += 3) rings.push([Y, vaseR(Y)]);
+  rings.push([VASE_BOT, vaseR(VASE_BOT)]);
+  occs.push({ k: 'vase', x: 0, y: 100, z: 0, rings, saucer: [151.5, 35], t: 0.3, color: '#052a27', dm: false });
+  DOME = true;
+}
+
+/* ---------- blooms: roses (all red), peonies, carnations ---------- */
+const RED   = { edge: '#ffb3c1', light: '#ff4767', mid: '#d81d44', dark: '#7d0a22' };
+const PEONY = { edge: '#ffe0ee', light: '#ff9ccb', mid: '#ff6fae', dark: '#c2307a' };
+const CARN  = { edge: '#ffe5ee', light: '#ff5aa0', mid: '#e0246f', dark: '#8f0f48' };
+const BLOOMS = {
+  closed: { WH: [[0.66, 0.42, 0.00, 5, 0.0], [0.52, 0.62, 0.18, 4, 0.7], [0.38, 0.80, 0.36, 3, 1.3]], deep: 1.25, bud: [0.22, 1.05, 0.55], curl: false, amp: 0.08, occ: 0.66 },
+  half:   { WH: [[1.0, 0.30, 0.00, 5, 0.0], [0.78, 0.46, 0.14, 5, 0.6], [0.58, 0.62, 0.30, 4, 1.2], [0.40, 0.76, 0.46, 3, 1.9]], deep: 1.0, bud: [0.22, 0.95, 0.46], curl: true, amp: 0.10, occ: 0.8 },
+  open:   { WH: [[1.0, 0.22, 0.0, 6, 0.0], [0.84, 0.30, 0.08, 6, 0.5], [0.68, 0.40, 0.16, 5, 1.0], [0.50, 0.50, 0.26, 4, 1.6], [0.32, 0.62, 0.38, 3, 2.2]], deep: 0.75, bud: [0.20, 0.80, 0.46], curl: true, amp: 0.10, occ: 0.85 },
+  hero:   { WH: [[1.0, 0.24, 0.0, 6, 0.0], [0.80, 0.34, 0.08, 6, 0.5], [0.58, 0.44, 0.16, 5, 1.1]], deep: 0.7, bud: null, curl: true, amp: 0.10, occ: 0.85 },
+  peony:  { WH: [[1.0, 0.22, 0, 9, 0], [0.86, 0.30, 0.05, 9, 0.4], [0.72, 0.38, 0.10, 8, 0.9], [0.58, 0.46, 0.16, 7, 1.4], [0.44, 0.54, 0.22, 6, 1.9], [0.30, 0.62, 0.28, 5, 2.4]], deep: 0.65, bud: [0.22, 0.78, 0.34], curl: true, amp: 0.14, occ: 0.85 },
+  carn:   { WH: [[1.0, 0.26, 0, 14, 0], [0.80, 0.42, 0.12, 13, 0.5], [0.60, 0.56, 0.26, 12, 1.0], [0.40, 0.70, 0.40, 11, 1.6]], deep: 0.9, bud: [0.2, 0.85, 0.46], curl: false, amp: 0.16, occ: 0.8 },
+};
+
+function bloom(C, d, R, t0, pal, cfg, dark) {
+  const [e1, e2] = basis(d), nx = cyc("iloveyou"), sp = ST * 1.15, deep = cfg.deep, nW = cfg.WH.length;
+  cfg.WH.forEach(([rf, hf, bf, np, ph], j) => {
+    const Rj = R * rf, ht = R * hf * deep, hb = R * bf * deep, drdt = 0.65 * Rj;
+    const f = nW > 1 ? j / (nW - 1) : 0, tone = f < 0.34 ? pal.light : f < 0.67 ? pal.mid : pal.dark;
+    for (let t = 0.38; t <= 1.0001;) {
+      const r = Rj * (0.35 + 0.65 * t);
+      let h = hb + (ht - hb) * Math.pow(t, 1.7), rr = r;
+      const dhdt = (ht - hb) * 1.7 * Math.pow(t, 0.7);
+      if (cfg.curl && j < 2 && t > 0.82) { const u = (t - 0.82) / 0.18; h -= R * 0.16 * deep * u * u; rr += R * 0.06 * u; }
+      const n = Math.max(5, Math.round(2 * Math.PI * rr / sp));
+      for (let i = 0; i < n; i++) {
+        const th = i / n * 2 * Math.PI + ph + t * 0.5, rg = Math.cos(np * th);
+        const rad = rr * (1 + (t > 0.7 ? cfg.amp : cfg.amp * 0.4) * rg), hh = h + 0.05 * R * rg * t * deep;
+        const ct = Math.cos(th), st = Math.sin(th);
+        const nrm = vnorm(vadd(vsc(vadd(vsc(e1, ct), vsc(e2, st)), -dhdt), vsc(d, drdt)));
+        const col = t > 0.93 ? pal.edge : (rg < -0.88 ? pal.dark : tone);
+        add(at(C, e1, rad * ct, e2, rad * st, d, hh), nx(), col, t0 + (nW - 1 - j) * 0.28 + (1 - t) * 0.25, nrm);
+      }
+      t += sp / Math.hypot(drdt, dhdt + 0.01);
+    }
+  });
+  if (cfg.bud) {                                                  // tight spiral bud in the middle
+    const Rb = R * cfg.bud[0], top = R * cfg.bud[1] * deep, base = R * cfg.bud[2] * deep;
+    const ds = sp / (Math.hypot(Rb, top - base) * 1.4);
+    for (let s = 0; s <= 1.0001; s += ds) {
+      const r = Rb * Math.sin(s * Math.PI / 2), h = base + (top - base) * Math.cos(s * Math.PI / 2);
+      const n = Math.max(1, Math.round(2 * Math.PI * r / sp));
+      for (let i = 0; i < n; i++) {
+        const th = i / n * 2 * Math.PI + s * 3, ct = Math.cos(th), st = Math.sin(th);
+        const q = th / (2 * Math.PI) * 3 - s * 2, fr = q - Math.floor(q);
+        const nrm = vnorm(vadd(vsc(vadd(vsc(e1, ct), vsc(e2, st)), Math.sin(s * Math.PI / 2)), vsc(d, Math.cos(s * Math.PI / 2))));
+        add(at(C, e1, r * ct, e2, r * st, d, h), nx(), fr < 0.22 ? pal.edge : pal.dark, t0 + (1 - s) * 0.2, nrm);
+      }
+    }
+  }
+  const cl = cyc("jelia");                                        // green calyx under the bloom
+  for (let u = 0; u <= 1.0001; u += 0.34) {
+    const r = R * cfg.WH[0][0] * (0.55 * (1 - u) + 0.12), h = -R * 0.34 * u, n = Math.max(4, Math.round(2 * Math.PI * r / (sp * 1.2)));
+    for (let i = 0; i < n; i++) {
+      const th = i / n * 2 * Math.PI + u, ct = Math.cos(th), st = Math.sin(th);
+      add(at(C, e1, r * ct, e2, r * st, d, h), cl(), u < 0.5 ? '#13a89c' : '#0e8f86', t0,
+          vnorm(vadd(vadd(vsc(e1, ct), vsc(e2, st)), vsc(d, -0.5))));
+    }
+  }
+  occDisc(vadd(C, vsc(d, 0.3 * R * deep)), R * cfg.occ * 0.92, t0 + 0.3, dark || '#35091a');
+}
+
+/* ---------- tulip: a closed cup of six petals with pointed tips ---------- */
+const TULIP = { edge: '#ffd09a', light: '#ff9a3c', mid: '#ff6a1f', dark: '#c4400f' };
+function tulip(C, d, R, t0) {
+  const [e1, e2] = basis(d), nx = cyc("iloveyou"), sp = ST * 1.05, H = R * 1.75, nt = Math.ceil(H * 0.95 / sp) + 1;
+  for (let k = 0; k <= nt; k++) {
+    const t = k / nt, prof = 0.34 + 0.80 * Math.sin(Math.min(1, t * 0.92) * Math.PI * 0.95), r = R * prof * (1 - 0.38 * Math.pow(t, 3.5));
+    const n = Math.max(5, Math.round(2 * Math.PI * r / sp));
+    for (let i = 0; i < n; i++) {
+      const th = i / n * 2 * Math.PI + t * 0.4, pk = Math.cos(3 * th);
+      const lift = t > 0.7 ? H * 0.14 * Math.max(0, pk) * Math.pow((t - 0.7) / 0.3, 2) : 0;
+      const rad = r * (1 + 0.06 * pk * t), ct = Math.cos(th), st = Math.sin(th);
+      const col = t > 0.9 ? TULIP.edge : (pk < -0.9 ? TULIP.dark : (t < 0.3 ? TULIP.dark : t < 0.65 ? TULIP.mid : TULIP.light));
+      add(at(C, e1, rad * ct, e2, rad * st, d, H * t + lift), nx(), col, t0 + t * 0.5,
+          vnorm(vadd(vadd(vsc(e1, ct), vsc(e2, st)), vsc(d, 0.35))));
+    }
+  }
+  occDisc(vadd(C, vsc(d, H * 0.5)), R * 0.78, t0 + 0.3, '#3a1204');
+}
+
+/* ---------- baby's breath: tiny white puffs (everlasting love) ---------- */
+function babysBreath(C, d, t0) {
+  const [e1, e2] = basis(d), nx = cyc("jelia");
+  for (let p = 0; p < 7; p++) {
+    const a = p * 2.4, rr = 4 + (p % 3) * 2.6, up = (p % 4) * 2.2;
+    const pc = at(C, e1, Math.cos(a) * rr, e2, Math.sin(a) * rr, d, up + 3);
+    for (let s = 1; s <= 3; s++) add(vadd(C, vsc(vsub(pc, C), s / 4)), 'o', '#9fe9df', t0, null);
+    for (let i = 0; i < 9; i++) {
+      const y = 1 - 2 * (i + 0.5) / 9, rad = Math.sqrt(1 - y * y), th = i * 2.4 + p;
+      add(vadd(pc, [Math.cos(th) * rad * 3.1, y * 3.1, Math.sin(th) * rad * 3.1]), i % 3 ? 'o' : nx(), i % 2 ? '#ffffff' : '#d9fffa', t0 + 0.2 + p * 0.04, null);
+    }
+  }
+}
+
+/* ---------- donuts (all pink) ---------- */
+const FLAVORS = [
+  { frost: ['#ff7eb6', '#ff9ccb', '#ff5fa2'], spr: ['#ffffff', '#14c8b8', '#ff8a1f', '#e0243f'] },
+  { frost: ['#ffa3cc', '#ffc2dd', '#ff86b9'], spr: ['#ffffff', '#e0243f', '#14c8b8'] },
+  { frost: ['#ff5fa2', '#ff7eb6', '#e84a92'], spr: ['#ffffff', '#ffd0e4', '#ffb347'] },
+  { frost: ['#ffb3d4', '#ffd0e4', '#ff9ccb'], spr: ['#e0243f', '#14c8b8', '#ffffff'] },
+  { frost: ['#ff6fae', '#ff8fc0', '#ff4f9a'], spr: ['#ffffff', '#7a3d1c', '#ffb347'] },
+];
+const DOUGH = ['#d9944f', '#c47a3a', '#b86f33'];
+function donut(C, d, Rr, rt, t0, fl, ph) {
+  const [e1, e2] = basis(d), F = FLAVORS[fl % FLAVORS.length], nx = cyc("MERRYCHRISTMAS"), nd = cyc("jelia");
+  const nU = Math.round(2 * Math.PI * Rr / ST), nV = Math.round(2 * Math.PI * rt / ST);
+  for (let iu = 0; iu < nU; iu++) {
+    const u = iu / nU * 2 * Math.PI, dir = vadd(vsc(e1, Math.cos(u)), vsc(e2, Math.sin(u)));
+    for (let iv = 0; iv < nV; iv++) {
+      const v = (iv + (iu % 2) * 0.5) / nV * 2 * Math.PI, sv = Math.sin(v), cv_ = Math.cos(v);
+      if (sv < -0.5) continue;
+      const p = vadd(C, vadd(vsc(dir, Rr + rt * cv_), vsc(d, rt * sv)));
+      const nrm = vadd(vsc(dir, cv_), vsc(d, sv)), h = hsh(iu, iv);
+      const frosted = sv > -0.12 + 0.32 * Math.sin(4 * u + ph);
+      const ch = frosted ? nx() : nd();
+      const col = frosted ? ((h % 8 === 0) ? F.spr[h % F.spr.length] : F.frost[(iu + iv) % 3]) : DOUGH[(iu + iv) % 3];
+      add(p, ch, col, t0 + u / (2 * Math.PI) * 1.2, nrm);
+    }
+  }
+  occRing(C, d, Rr, rt * 0.95, t0 + 0.3, '#3a1228');
+}
+
+/* ---------- chocolates ---------- */
+const LIND = [['#d9212f', '#ff6f7c'], ['#13a89c', '#7ff2e4'], ['#ff5c96', '#ffc2d9'], ['#7a4521', '#d9a066']];
+function lindor(C, d, R, pal, t0) {
+  const [e1, e2] = basis(d), nx = cyc("LINDOR"), n = Math.round(4 * Math.PI * R * R / (ST * ST));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - 2 * (i + 0.5) / n, rad = Math.sqrt(1 - y * y), th = i * 2.399963;
+    const dir = vadd(vadd(vsc(e1, Math.cos(th) * rad), vsc(e2, Math.sin(th) * rad)), vsc(d, y));
+    add(vadd(C, vsc(dir, R)), nx(), hsh(i, 5) % 9 === 0 ? '#ffffff' : pal[0], t0 + (i / n) * 0.5, dir);
+  }
+  for (const side of [-1, 1]) {
+    for (let s = 0.6; s < 4.2; s += ST * 0.9) {
+      const rad = 1.0 + s * 0.6, m = Math.max(3, Math.round(2 * Math.PI * rad / ST));
+      for (let i = 0; i < m; i++) {
+        const a = i / m * 2 * Math.PI, ring = vadd(vsc(e1, Math.cos(a) * rad), vsc(e2, Math.sin(a) * rad));
+        add(vadd(C, vadd(ring, vsc(d, side * (R * 0.85 + s)))), nx(), pal[1], t0 + 0.6, vnorm(ring));
+      }
+    }
+  }
+  occDisc(C, R * 0.95, t0 + 0.3, '#2a0c10');
+}
+function box(C, ex, ey, ez, hx, hy, hz, t0, word, colorFn) {
+  const nx = cyc(word, true), axes = [ex, ey, ez], hs = [hx, hy, hz];
+  const order = [[2, 0, 1], [2, 0, 1], [1, 0, 2], [1, 0, 2], [0, 1, 2], [0, 1, 2]];
+  for (let f = 0; f < 6; f++) {
+    const [kn, ka, kb] = order[f], sgn = f % 2 === 0 ? 1 : -1;
+    const na = Math.max(1, Math.round(2 * hs[ka] / ST)), nb = Math.max(1, Math.round(2 * hs[kb] / ST));
+    for (let ia = 0; ia <= na; ia++) for (let ib = 0; ib <= nb; ib++) {
+      const a = -hs[ka] + 2 * hs[ka] * ia / na, b = -hs[kb] + 2 * hs[kb] * ib / nb;
+      const p = vadd(C, vadd(vadd(vsc(axes[ka], a), vsc(axes[kb], b)), vsc(axes[kn], sgn * hs[kn])));
+      add(p, nx(), colorFn(f, a / hs[ka], b / hs[kb], hsh(ia, ib)), t0 + (ia / na) * 0.6, vsc(axes[kn], sgn));
+    }
+  }
+  const face = s => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) =>
+    vadd(C, vadd(vadd(vsc(ex, a * hx * 1.03), vsc(ey, b * hy * 1.03)), vsc(ez, s * hz))));
+  occPoly([face(1), face(-1)], t0 + 0.3, '#1c0f08');
+}
+const snickersColor = (f, a, b, h) => f < 2 ? (Math.abs(b) < 0.5 ? (h % 5 === 0 ? '#ffe0b0' : '#ff9a2e') : '#7a4524') : '#4d2a14';
+const kitkatColor   = (f, a, b, h) => f < 2 ? ((a * a + (b / 0.9) * (b / 0.9)) < 0.5 ? '#ffffff' : '#e11d2e') : '#a01420';
+function reeses(C, d, R, t0) {
+  const [e1, e2] = basis(d), nx = cyc("REESES"), hgt = 3;
+  for (let r = 0; r <= R; r += ST * 0.85) {
+    const n = Math.max(1, Math.round(2 * Math.PI * r / ST));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 2 * Math.PI, rr = r / R;
+      const col = rr > 0.72 ? '#ff7a00' : (hsh(i, Math.round(r)) % 7 === 0 ? '#ffb15c' : '#7a3d1c');
+      add(at(C, e1, r * Math.cos(a), e2, r * Math.sin(a), d, hgt / 2), nx(), col, t0 + rr * 0.5, d);
+    }
+  }
+  const n = Math.max(6, Math.round(2 * Math.PI * R / ST));
+  for (let hh = -hgt / 2; hh <= hgt / 2; hh += ST) for (let i = 0; i < n; i++) {
+    const a = i / n * 2 * Math.PI, fl = Math.sin(16 * a), rad = R * (1 + 0.05 * fl);
+    add(at(C, e1, rad * Math.cos(a), e2, rad * Math.sin(a), d, hh), nx(), fl > 0 ? '#ff7a00' : '#d65f00', t0 + 0.4,
+        vadd(vsc(e1, Math.cos(a)), vsc(e2, Math.sin(a))));
+  }
+  occRing(C, d, R + 0.5, 0, t0 + 0.3, '#3a1a08');
+}
+
+/* ---------- stems, teal leaves, foliage ---------- */
+function stem(S, B, t0, t1, col) {
+  const nx = cyc(NAME.toLowerCase()), len = Math.hypot(B[0] - S[0], B[1] - S[1], B[2] - S[2]);
+  const n = Math.max(2, Math.ceil(len / (ST * 1.2))), dirv = vnorm(vsub(B, S)), perp = basis(dirv)[0];
+  const bow = ((_id * 7) % 9 - 4) * 0.7;
+  for (let i = 0; i <= n; i++) {
+    const s = i / n;
+    add(vadd(vadd(S, vsc(vsub(B, S), s)), vsc(perp, bow * Math.sin(Math.PI * s))), nx(), col, t0 + (t1 - t0) * s);
+  }
+}
+const TEAL = { f: ['#0e8f86', '#13a89c', '#1bc2b3', '#0e8f86', '#25d6c6'], vein: '#b9fff6', edge: '#6ff2e2' };
+const P0 = [0, 52, 0];
+const dirFrom = (eps, phi) => {
+  const e = eps * Math.PI / 180, p = phi * Math.PI / 180;
+  return [Math.sin(e) * Math.cos(p), -Math.cos(e), Math.sin(e) * Math.sin(p)];
+};
+function tealLeaf(i) {
+  const eps = [14, 38, 62, 86, 108][i % 5] + ((i * 13) % 9 - 4), phi = (i * 137.5 + 20) % 360;
+  const L = 62 + ((i * 7) % 16), a = 15 + (i % 3) * 3, b = a * 0.5;
+  const dl = dirFrom(eps + 10, phi), [e1, e2] = basis(dl);
+  const roll = ((i * 53) % 90 - 45) * Math.PI / 180;
+  const ev = vadd(vsc(e1, Math.cos(roll)), vsc(e2, Math.sin(roll))), nb = vcross(dl, ev);
+  const base = vadd(P0, vsc(dirFrom(eps, phi), L * 0.5)), cen = vadd(base, vsc(dl, a));
+  const t0 = 0.5 + i * 0.1, nx = cyc("merrychristmas");
+  stem(P0, base, t0 - 0.5, t0, '#0f9a8f');
+  let row = 0;
+  for (let u = -a + 0.5; u < a; u += ST, row++) {
+    const un = u / a;
+    for (let j = -6; j <= 6; j++) {
+      const v = j * ST + (row % 2) * ST / 2, av = Math.abs(v);
+      const hw = b * Math.pow(Math.max(0, 1 - un * un), 0.8) * (1.05 - 0.2 * un) * (1 + 0.12 * Math.sin(un * a * 2.2));
+      if (av > hw) continue;
+      const col = av < 0.9 ? TEAL.vein : av > hw - 1.8 ? TEAL.edge : TEAL.f[(row * 7 + j * 13 + 100) % 5];
+      const cup = 0.05 * v * v + 0.01 * (u + a) * (u + a);
+      add(vsub(vadd(vadd(cen, vsc(dl, u)), vsc(ev, v)), vsc(nb, cup)), nx(), col, t0 + (un + 1) * 0.4, nb);
+    }
+  }
+  const pts = [];
+  for (let k = 0; k < 14; k++) { const th = k / 14 * 2 * Math.PI; pts.push(vadd(cen, vadd(vsc(dl, a * Math.cos(th)), vsc(ev, b * 0.9 * Math.sin(th))))); }
+  occPoly([pts], t0 + 0.4, '#06302b');
+}
+function foliage() {                       // a leafy shell inside the dome so there is never an empty gap
+  const nx = cyc("merrychristmas"), C0 = [0, 46, 0], R0 = 56, N = Math.round(4 * Math.PI * R0 * R0 / (ST * ST * 3.2));
+  const cols = ['#0e8f86', '#13a89c', '#0b6d66', '#1bc2b3'];
+  for (let i = 0; i < N; i++) {
+    const y = 1 - 2 * (i + 0.5) / N;
+    if (y < -0.05) continue;
+    const rad = Math.sqrt(1 - y * y), th = i * 2.399963, dir = [Math.cos(th) * rad, -y, Math.sin(th) * rad];
+    add(vadd(C0, vsc(dir, R0)), nx(), cols[hsh(i, 3) % 4], 0.4 + (1 - y) * 0.8, dir);
+  }
+  occs.push({ k: 'dome', x: P0[0], y: P0[1], z: P0[2], r: DOME_R, t: 0.5, color: '#04201d', dm: false });
+}
+
+/* ---------- the big petal: part of the hero rose, with I love you in many languages ---------- */
+let HERO = null;
+function lovePetal(posP, upv, right, d, t0) {
+  const ROWS = LOVE_LINES.length, dx = 1.5, dy = 2.4, halfH = (ROWS + 2) * dy / 2 + 1.2;
+  const W0 = 20, wOf = yl => {
+    const s = yl / halfH, u = (s + 1) / 2;
+    return W0 * Math.pow(Math.max(0, 1 - s * s), 0.4) * (0.5 + 0.5 * Math.pow(Math.max(0, u), 0.7));
+  };
+  const fill = cyc("iloveyou");
+  const nrmAt = (xl, yl) => vnorm(vadd(d, vadd(vsc(upv, -0.028 * (yl + halfH)), vsc(right, -0.02 * xl))));
+  for (let k = 0; k < ROWS + 2; k++) {
+    const yl = ((ROWS + 1) / 2 - k) * dy, w = wOf(yl);
+    const line = (k >= 1 && k <= ROWS) ? LOVE_LINES[k - 1] : '';
+    const start = -Math.floor(line.length / 2);
+    for (let c = -14; c <= 14; c++) {
+      const xl = c * dx;
+      if (Math.abs(xl) > w - 0.6) continue;
+      const idx = c - start, isText = idx >= 0 && idx < line.length && line[idx] !== ' ';
+      const p = posP(xl, yl), nrm = nrmAt(xl, yl);
+      if (isText) {
+        add(p, line[idx], k - 1 === HERO_ROW ? '#ffd36b' : '#fff4de', t0 + 0.5 + Math.abs(xl) * 0.01, nrm, true, k - 1, PET_SM);
+        items[items.length - 1].pet = true;
+      } else {
+        const edge = Math.abs(xl) > w - 2.6 || k === 0 || k === ROWS + 1;
+        const nearText = line && idx > -3 && idx < line.length + 2;
+        if (nearText && !edge) continue;
+        add(p, fill(), edge ? '#ff6b80' : '#8a1029', t0 + Math.hypot(xl, yl) * 0.02, nrm, true, -1, PET_SM);
+        items[items.length - 1].pet = true;
+      }
+    }
+  }
+  const left = [], rightP = [];
+  for (let k = 0; k <= 24; k++) {
+    const yl = -halfH + 2 * halfH * k / 24, w = wOf(yl) + 0.8;
+    left.push(posP(-w, yl)); rightP.push(posP(w, yl));
+  }
+  occPoly([left.concat(rightP.reverse())], t0 + 0.3, '#3b0a1a');
+  occs[occs.length - 1].pet = true;
+}
+
+/* ---------- lay out the bouquet ---------- */
+const ELS = [];
+const slot = (type, eps, phi, L, o) => ELS.push(Object.assign({ type, eps, phi, L }, o || {}));
+slot('rose', 0, 0, 78, { R: 20, cfg: 'closed' });
+[['peony', 10, { R: 17 }], ['rose', 82, { R: 15, cfg: 'half' }], ['tulip', 154, { R: 8.5 }], ['donut', 226, { fl: 0 }], ['donut', 298, { fl: 1 }]]
+  .forEach(([t, phi, o]) => slot(t, 26, phi, 80, o));
+[['carn', 52, { R: 14 }], ['snickers', 96, {}], ['donut', 140, { fl: 2 }], ['rose', 184, { R: 17, cfg: 'open' }], ['kitkat', 228, {}], ['peony', 272, { R: 16 }], ['tulip', 316, { R: 9 }]]
+  .forEach(([t, phi, o]) => slot(t, 50, phi, 84, o));
+[['lindor', 40, {}], ['rose', 80, { R: 15, cfg: 'half' }], ['reeses', 120, {}], ['carn', 160, { R: 14 }], ['donut', 200, { fl: 3 }], ['rose', 240, { R: 18, cfg: 'closed' }], ['kitkat', 280, {}], ['tulip', 320, { R: 8.5 }]]
+  .forEach(([t, phi, o]) => slot(t, 74, phi, 84, o));
+[['lindor', 0, {}], ['rose', 45, { R: 13, cfg: 'open' }], ['donut', 90, { fl: 4, Rr: 10.5, rt: 4.4 }], ['lindor', 135, {}], ['snickers', 180, {}], ['donut', 225, { fl: 0, Rr: 10.5, rt: 4.4 }], ['lindor', 270, {}], ['carn', 315, { R: 12 }]]
+  .forEach(([t, phi, o]) => slot(t, 98, phi, 72, Object.assign({ axEps: 75 }, o)));
+[['rose', 30, { R: 12, cfg: 'half' }], ['peony', 100, { R: 12 }], ['rose', 170, { R: 11, cfg: 'open' }], ['carn', 240, { R: 11 }], ['peony', 310, { R: 11 }]]
+  .forEach(([t, phi, o]) => slot(t, 38, phi, 56, o));
+[[14, 60], [38, 125], [62, 170], [62, 320], [88, 100], [90, 250], [110, 20]].forEach(([e, p]) => slot('bb', e, p, 90, {}));
+slot('hero', 62, 0, 92, { R: 26 });
+
+let lc = 0;
+bouquetWrap();
+foliage();
+for (let i = 0; i < 14; i++) tealLeaf(i);
+ELS.sort((a, b) => b.eps - a.eps);
+ELS.forEach((E, k) => {
+  const tE = 0.9 + k * 0.09;
+  const dPos = dirFrom(E.eps, E.phi), d = dirFrom(E.axEps !== undefined ? E.axEps : E.eps, E.phi);
+  const C = vadd(P0, vsc(dPos, E.L)), [e1, e2] = basis(d);
+  const flower = ['rose', 'hero', 'peony', 'carn', 'tulip', 'bb'].includes(E.type);
+  const back = { rose: 2, hero: 2, peony: 2, carn: 2, tulip: 1, bb: 0, donut: E.rt || 5.8, snickers: 3, kitkat: 2, reeses: 2, lindor: 7, lindor3: 7 }[E.type];
+  const jit = [((k % 3) - 1) * 1.6, 0, (((k * 7) % 3) - 1) * 1.6];
+  stem(vadd(P0, jit), vadd(C, vsc(d, -back)), tE - 0.8, tE, flower ? '#0f9a8f' : '#c28a52');
+  const bar = (k * 0.9) % 3.14, ex = vadd(vsc(e1, Math.cos(bar)), vsc(e2, Math.sin(bar))), ey = vcross(d, ex);
+  switch (E.type) {
+    case 'rose': bloom(C, d, E.R, tE, RED, BLOOMS[E.cfg || 'half']); break;
+    case 'peony': bloom(C, d, E.R, tE, PEONY, BLOOMS.peony, '#4a1030'); break;
+    case 'carn': bloom(C, d, E.R, tE, CARN, BLOOMS.carn, '#3d0a22'); break;
+    case 'tulip': tulip(C, d, E.R, tE); break;
+    case 'bb': babysBreath(C, d, tE); break;
+    case 'donut': donut(C, d, E.Rr || 13.5, E.rt || 5.8, tE, E.fl, k); break;
+    case 'snickers': box(C, ex, ey, d, 16, 4.8, 2.2, tE, "snickers", snickersColor); break;
+    case 'kitkat': box(C, ex, ey, d, 17, 5, 1.5, tE, "kitkat", kitkatColor); break;
+    case 'reeses': reeses(C, d, 9, tE); break;
+    case 'lindor': lindor(C, d, 7, LIND[(k + lc++) % 4], tE); break;
+    case 'hero': {
+      bloom(C, d, E.R, tE, RED, BLOOMS.hero);
+      const ph = E.phi * Math.PI / 180, right = [-Math.sin(ph), 0, Math.cos(ph)];
+      const upv = vnorm(vadd([0, -1, 0], vsc(d, -vdot([0, -1, 0], d))));
+      const z0 = 0.22 * E.R, halfH = (LOVE_LINES.length + 2) * 2.4 / 2 + 1.2;
+      const posP = (xl, yl) => vadd(C, vadd(vadd(vsc(right, xl), vsc(upv, yl)), vsc(d, z0 + 0.014 * (yl + halfH) * (yl + halfH) + 0.01 * xl * xl)));
+      lovePetal(posP, upv, right, d, tE + 0.3);
+      const n0 = vnorm(vadd(d, vsc(upv, -0.028 * halfH)));
+      HERO = { c: posP(0, 0), yaw: Math.atan2(n0[2], n0[0]) + Math.PI / 2, pitch: Math.asin(Math.max(-1, Math.min(1, -n0[1]))) };
+      break;
+    }
+  }
+});
+
+/* ---------- falling snow, hearts and (when a song is picked) music notes ---------- */
+const SNOW = ['*', '\u00b7', '+', '\u00b7', '*', '\u2665', '\u00b7', '*'];
+const SCOL = ['#ffffff', '#d9fffa', '#ffffff', '#bff7ef', '#ffd6e7', '#ff7eb0', '#ffffff', '#ffe0b0'];
+for (let i = 0; i < 110; i++) {
+  items.push({ x: 0, y: 0, z: 0, ch: SNOW[i % SNOW.length], color: SCOL[i % SCOL.length], t: 2 + (i % 12) * 0.3,
+    nx: 0, ny: 0, nz: 0, hn: false, sx: 0, sy: 0, z2: 0, al: 1, p: true, key: true, hl: -1, id: _id++, sm: 1, dm: false, pet: false, i,
+    a0: i * 2.399, r: 18 + (i * 37) % 125, y0: (i * 53) % 230, spd: 4 + (i % 5) * 1.2, w: 0.08 + (i % 7) * 0.02, ph: i * 1.7 });
+}
+
+/* ---------- 3D engine ---------- */
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const msgEl = document.getElementById('msg'), panelEl = document.getElementById('music');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.title = "For " + NAME + " \u2665";
+const NB = 56, ZMIN = -150, ZMAX = 150;
+const buckets = Array.from({ length: NB }, () => []), obuckets = Array.from({ length: NB }, () => []);
+let W = 800, H = 600, dpr = 1, zoom = 1, stride = 1, ema = 16, now = 0;
+let start = performance.now(), last = start;
+let yawC = 0.4, pitch = 0.28, drag = false, px0 = 0, py0 = 0, zStart = 9.5;
+let panelOpen = false, padX = 0, padY = 0, sel = -1, gc = [255, 60, 100], gt = [255, 60, 100];
+const CYCLE = 44, T_IN = 3.4, T_HOLD = 8.5, T_OUT = 3.4;
+const LX = -0.4 / 0.99, LY = -0.55 / 0.99, LZ = -0.75 / 0.99;
+const pointers = new Map(); let pinch0 = 0, zoom0 = 1;
+if (reduced) start -= 1e5;
+const sm5 = t => t * t * t * (t * (t * 6 - 15) + 10);
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+/* glyph sprites: each letter+color is drawn once, then stamped (much faster than fillText) */
+const CLS = [14, 28, 56, 96], spr = CLS.map(() => new Map());
+function mkCanvas(w, h) {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+}
+function getSpr(ci, ch, col, sk) {
+  const m = spr[ci]; let s = m.get(sk);
+  if (s) return s;
+  const c = CLS[ci], w = Math.ceil(c * 0.95) + 2, h = Math.ceil(c * 1.25) + 2;
+  const cvs = mkCanvas(Math.ceil(w * dpr), Math.ceil(h * dpr)), g = cvs.getContext('2d');
+  g.scale(dpr, dpr); g.font = `600 ${c}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(ch, w / 2, h / 2);
+  s = { c: cvs, w, h }; m.set(sk, s); return s;
+}
+
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  spr.forEach(m => m.clear());
+}
+const isNarrow = () => innerWidth <= 760;
+const fit = (Wf, Hf) => Math.min(Hf * 0.9 / 218, Math.max(Wf * 0.96 / 256, Wf / 164));
+
+// camera state, filled in each frame
+let cy_ = 1, sy_ = 0, cp_ = 1, sp_ = 0, ox_ = 0, oy_ = 0, U_ = 1;
+function proj(x, y, z) {
+  const yy = y - CYW, x1 = x * cy_ + z * sy_, z1 = -x * sy_ + z * cy_;
+  const y2 = yy * cp_ - z1 * sp_, z2 = yy * sp_ + z1 * cp_, s = D / (D + z2);
+  return [ox_ + x1 * s * U_, oy_ + y2 * s * U_, z2, s];
+}
+function camN(nx, ny, nz) {
+  const a = nx * cy_ + nz * sy_, b = -nx * sy_ + nz * cy_;
+  return [a, ny * cp_ - b * sp_, ny * sp_ + b * cp_];
+}
+
+function drawOcc(o) {
+  const g = clamp01((now - o.t) / 0.7);
+  if (g <= 0) return;
+  const k = U_ * o.sc;
+  ctx.fillStyle = o.color; ctx.strokeStyle = o.color;
+  switch (o.k) {
+    case 'disc':
+      ctx.beginPath(); ctx.arc(o.sx, o.sy, o.r * k * g, 0, 6.2832); ctx.fill(); break;
+    case 'dome':
+      ctx.beginPath(); ctx.arc(o.sx, o.sy, o.r * k * g, Math.PI, 2 * Math.PI); ctx.closePath(); ctx.fill(); break;
+    case 'ell': {
+      const n = camN(o.nx, o.ny, o.nz), maj = o.r * k * g, mnr = Math.max(0.6, maj * Math.abs(n[2]));
+      ctx.beginPath(); ctx.ellipse(o.sx, o.sy, maj, mnr, Math.atan2(n[1], n[0]) + Math.PI / 2, 0, 6.2832);
+      if (o.rt) { ctx.lineWidth = 2 * o.rt * k * g; ctx.stroke(); } else ctx.fill();
+      break;
+    }
+    case 'poly':
+      ctx.globalAlpha = g;
+      for (const pts of o.polys) {
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i++) { const q = proj(pts[i][0], pts[i][1], pts[i][2]); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1; break;
+    case 'vase': {
+      const n = camN(0, -1, 0), nz = Math.abs(n[2]), L = [], R = [];
+      for (const [Y, r] of o.rings) {
+        const q = proj(0, Y, 0), rx = r * q[3] * U_;
+        L.push([q[0] - rx, q[1]]); R.push([q[0] + rx, q[1]]);
+      }
+      ctx.beginPath();
+      L.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+      ctx.closePath(); ctx.fill();
+      for (const [Y, r] of [o.rings[0], o.rings[o.rings.length - 1], o.saucer]) {   // lip, foot and saucer discs
+        const q = proj(0, Y, 0), rx = r * q[3] * U_;
+        ctx.beginPath(); ctx.ellipse(q[0], q[1], rx, Math.max(0.6, rx * nz), 0, 0, 6.2832); ctx.fill();
+      }
+      break;
+    }
+  }
+}
+
+function frame(nowMs) {
+  const dtms = nowMs - last, dt = Math.min(0.05, dtms / 1000); last = nowMs;
+  now = (nowMs - start) / 1000;
+  ema = ema * 0.92 + Math.min(dtms, 100) * 0.08;
+  if (now > 4 && stride < 3 && ema > (stride === 1 ? 30 : 46)) stride++;
+
+  // side panel slides the scene over
+  const narrow = isNarrow(), tx = panelOpen && !narrow ? Math.min(340, innerWidth * 0.4) : 0, ty = panelOpen && narrow ? innerHeight * 0.48 : 0;
+  padX += (tx - padX) * Math.min(1, dt * 6); padY += (ty - padY) * Math.min(1, dt * 6);
+  const Wf = W - padX, Hf = H - padY;
+
+  // zoom-to-petal choreography
+  let f = 0, tHold = -9;
+  const zc = now - zStart;
+  if (zc >= 0 && HERO) {
+    const c = zc % CYCLE;
+    if (c < T_IN) f = sm5(c / T_IN);
+    else if (c < T_IN + T_HOLD) f = 1;
+    else if (c < T_IN + T_HOLD + T_OUT) f = 1 - sm5((c - T_IN - T_HOLD) / T_OUT);
+    tHold = c - T_IN;
+  }
+  if (!drag && !reduced) yawC += dt * (0.22 + 1.1 * Math.exp(-now * 0.6)) * (1 - f);
+  const yawE = HERO ? yawC + f * wrapPI(HERO.yaw - yawC) : yawC;
+  const pitE = (HERO ? pitch + f * (HERO.pitch - pitch) : pitch) + (reduced ? 0 : 0.03 * Math.sin(now * 0.4) * (1 - f));
+  const U0 = fit(Wf, Hf) * zoom, Uf = Math.min(Hf * 0.74 / 40, Wf * 0.86 / 32);
+  U_ = HERO ? U0 * Math.pow(Uf / U0, f) : U0;
+  cy_ = Math.cos(yawE); sy_ = Math.sin(yawE); cp_ = Math.cos(pitE); sp_ = Math.sin(pitE);
+  ox_ = Wf / 2; oy_ = Hf * 0.47;
+  if (HERO && f > 0) {
+    const q = proj(HERO.c[0], HERO.c[1], HERO.c[2]);
+    ox_ = Wf / 2 + f * (Wf / 2 - q[0]);
+    oy_ = Hf * 0.47 + f * (Hf * 0.5 - q[1]);
+  }
+  const swayK = 1 - 0.9 * f, dimOthers = 1 - 0.8 * f;
+  const dp = proj(P0[0], P0[1], P0[2]), gDome = clamp01((now - 0.5) / 1.0);
+  const dR = DOME_R * dp[3] * U_ * gDome * 0.97, dR2 = dR * dR;
+
+  for (const b of buckets) b.length = 0;
+  for (const b of obuckets) b.length = 0;
+  for (const it of items) {
+    if (it.t > now) continue;
+    if (stride > 1 && !it.key && it.id % stride) continue;
+    let x = it.x, y = it.y, z = it.z, al = 1;
+    if (it.p) {
+      const a = it.a0 + it.w * now;
+      x = it.r * Math.cos(a); z = it.r * Math.sin(a);
+      y = (((it.y0 + it.spd * now) % 230) + 230) % 230 - 110;
+      al = (0.5 + 0.5 * (0.5 + 0.5 * Math.sin(now * 2.2 + it.ph))) * Math.min(1, (now - it.t) / 1.5) * clamp01((100 - Math.abs(y)) / 15);
+    } else if (!reduced) {
+      const k = Math.max(0, 60 - y) / 170 * swayK;
+      if (k > 0) { x += 1.8 * k * Math.sin(now * 1.2 + y * 0.045); z += 1.3 * k * Math.sin(now * 0.9 + y * 0.04 + 1.7); }
+    }
+    const yy = y - CYW, x1 = x * cy_ + z * sy_, z1 = -x * sy_ + z * cy_;
+    const y2 = yy * cp_ - z1 * sp_, z2 = yy * sp_ + z1 * cp_, s = D / (D + z2);
+    it.sx = ox_ + x1 * s * U_; it.sy = oy_ + y2 * s * U_; it.z2 = z2;
+    if (it.dm && z2 > dp[2] + 6 && it.sy < dp[1] && (it.sx - dp[0]) * (it.sx - dp[0]) + (it.sy - dp[1]) * (it.sy - dp[1]) < dR2) continue;   // hidden behind the bouquet
+    let shade = 0.9;
+    if (it.hn) {
+      const nx1 = it.nx * cy_ + it.nz * sy_, nz1 = -it.nx * sy_ + it.nz * cy_;
+      const ny2 = it.ny * cp_ - nz1 * sp_, nz2 = it.ny * sp_ + nz1 * cp_;
+      shade = 0.78 + 0.22 * Math.abs(nx1 * LX + ny2 * LY + nz2 * LZ);
+    }
+    const fog = 0.7 + 0.3 * clamp01((ZMAX - z2) / (ZMAX - ZMIN));
+    it.al = al * shade * fog * (it.pet ? 1 : dimOthers);
+    const bi = Math.floor((z2 - ZMIN) / (ZMAX - ZMIN) * NB);
+    buckets[bi < 0 ? 0 : bi >= NB ? NB - 1 : bi].push(it);
+  }
+  for (const o of occs) {
+    if (o.t > now) continue;
+    const q = proj(o.x, o.y, o.z);
+    o.sx = q[0]; o.sy = q[1]; o.sc = q[3];
+    if (o.dm && q[2] > dp[2] + 6 && q[1] < dp[1] && (q[0] - dp[0]) * (q[0] - dp[0]) + (q[1] - dp[1]) * (q[1] - dp[1]) < dR2) continue;
+    const bi = Math.floor((q[2] - ZMIN) / (ZMAX - ZMIN) * NB);
+    obuckets[bi < 0 ? 0 : bi >= NB ? NB - 1 : bi].push(o);
+  }
+
+  // soft glow behind everything (tinted by the picked song)
+  for (let i = 0; i < 3; i++) gc[i] += (gt[i] - gc[i]) * Math.min(1, dt * 3);
+  ctx.clearRect(0, 0, W, H);
+  const gr = ctx.createRadialGradient(Wf / 2, Hf * 0.46, 0, Wf / 2, Hf * 0.46, Math.max(Wf, Hf) * 0.6);
+  gr.addColorStop(0, `rgba(${gc[0] | 0},${gc[1] | 0},${gc[2] | 0},0.10)`);
+  gr.addColorStop(0.5, 'rgba(20,170,150,0.05)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+
+  for (let b = NB - 1; b >= 0; b--) {                              // far buckets first, near last
+    for (const o of obuckets[b]) drawOcc(o);
+    const arr = buckets[b];
+    if (!arr.length) continue;
+    const scB = D / (D + ZMIN + (b + 0.5) * (ZMAX - ZMIN) / NB), base = FS * U_ * scB;
+    for (const it of arr) {
+      let ch = it.ch, col = it.color, al = it.al;
+      const spark = !it.p && now - it.t < 0.16;
+      if (spark) { ch = '*'; col = '#fff0b8'; al = 1; }
+      if (it.p && sel >= 0 && it.i % 4 === 0) ch = it.i % 8 === 0 ? '\u266a' : '\u266b';
+      if (it.hl >= 0 && f > 0.01) {                                  // each language lights up in turn
+        const pr = Math.max(0, 1 - Math.abs(tHold - (0.8 + it.hl * 0.55)) / 0.7);
+        al = Math.min(1, al * (0.9 + 0.5 * pr));
+        if (pr > 0.5) col = '#ffffff';
+      }
+      const sz = Math.max(4, base * it.sm), ci = sz <= 14 ? 0 : sz <= 28 ? 1 : sz <= 56 ? 2 : 3;
+      const s = getSpr(ci, ch, col, ch + col), kk = sz / CLS[ci], dw = s.w * kk, dh = s.h * kk;
+      ctx.globalAlpha = al;
+      ctx.drawImage(s.c, Math.round((it.sx - dw / 2) * dpr) / dpr, Math.round((it.sy - dh / 2) * dpr) / dpr, dw, dh);
+    }
+  }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+cv.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId);
+  drag = true; px0 = e.clientX; py0 = e.clientY;
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); zoom0 = zoom; }
+});
+cv.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    zoom = Math.min(2.4, Math.max(0.6, zoom0 * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pinch0 || 1)));
+    return;
+  }
+  yawC += (e.clientX - px0) * 0.01;
+  pitch = Math.min(0.9, Math.max(-0.1, pitch + (e.clientY - py0) * 0.006));
+  px0 = e.clientX; py0 = e.clientY;
+});
+const endDrag = e => { pointers.delete(e.pointerId); if (!pointers.size) drag = false; else { const p = [...pointers.values()][0]; px0 = p[0]; py0 = p[1]; } };
+cv.addEventListener('pointerup', endDrag);
+cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.4, Math.max(0.6, zoom * (1 - e.deltaY * 0.001))); }, { passive: false });
+document.getElementById('again').addEventListener('click', () => { start = performance.now(); zStart = 9.5; });
+document.getElementById('petal').addEventListener('click', () => { zStart = (performance.now() - start) / 1000; });
+
+/* ---------- the song panel (Jane Remover, the ♡ EP) ---------- */
+function showMsg(text) {
+  msgEl.textContent = text; msgEl.classList.remove('show'); void msgEl.offsetWidth; msgEl.classList.add('show');
+}
+function setPanel(open) {
+  panelOpen = open; panelEl.classList.toggle('open', open);
+}
+(function buildPanel() {
+  const list = document.getElementById('tracks');
+  TRACKS.forEach((tr, i) => {
+    const li = document.createElement('li'), q = encodeURIComponent('Jane Remover ' + tr.t);
+    const row = document.createElement('div'); row.className = 'row';
+    const num = document.createElement('span'); num.className = 'num'; num.textContent = String(i + 1);
+    const ttl = document.createElement('span'); ttl.className = 'ttl'; ttl.textContent = tr.t;
+    row.appendChild(num); row.appendChild(ttl);
+    const go = document.createElement('div'); go.className = 'go';
+    [['Spotify', 'https://open.spotify.com/search/' + q], ['YouTube', 'https://www.youtube.com/results?search_query=' + q]].forEach(([label, href]) => {
+      const a = document.createElement('a'); a.textContent = '\u25b6 ' + label; a.href = href; a.target = '_blank'; a.rel = 'noopener';
+      a.addEventListener('click', e => e.stopPropagation()); go.appendChild(a);
+    });
+    li.appendChild(row); li.appendChild(go);
+    li.addEventListener('click', () => {
+      sel = i; gt = tr.glow.slice();
+      Array.from(list.children).forEach((c, j) => c.classList.toggle('sel', j === i));
+      showMsg('\u266b ' + tr.t);
+    });
+    list.appendChild(li);
+  });
+  document.getElementById('album').href = 'https://janeremover.bandcamp.com/album/-';
+  const m = /(album|track|playlist)\/([A-Za-z0-9]+)/.exec(SPOTIFY || '');
+  if (m) {
+    const f = document.createElement('iframe');
+    f.src = 'https://open.spotify.com/embed/' + m[1] + '/' + m[2] + '?utm_source=generator&theme=0';
+    f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'; f.loading = 'lazy'; f.title = 'Spotify player';
+    document.getElementById('player').appendChild(f);
+  }
+  document.getElementById('songs').addEventListener('click', () => setPanel(!panelOpen));
+  document.getElementById('closeM').addEventListener('click', () => setPanel(false));
+  if (MESSAGE) showMsg(MESSAGE);
+  if (!isNarrow()) setTimeout(() => setPanel(true), 6500);        // slide the songs in once the bouquet has grown
+})();
+
+addEventListener('resize', resize);
+resize();
+const fontReady = (document.fonts && document.fonts.load)
+  ? Promise.race([document.fonts.load('600 20px "JetBrains Mono"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})
+  : Promise.resolve();
+fontReady.then(() => { if (!reduced) start = performance.now(); last = performance.now(); requestAnimationFrame(frame); });
+</script>
+</body>
+</html>
